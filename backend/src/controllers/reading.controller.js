@@ -83,19 +83,50 @@ const createReading = async (req, res) => {
   }
 };
 
-// Get all readings for logged-in user
+// Get readings for logged-in user with pagination
 const getReadings = async (req, res) => {
   try {
     const userId = req.user.userId;
 
-    const readings = await prisma.reading.findMany({
-      where: { userId },
-      orderBy: { readingDate: "desc" },
-    });
+    // Get pagination values from query parameters
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, parseInt(req.query.limit, 10) || 10)
+    );
+
+    // Calculate how many records to skip
+    const skip = (page - 1) * limit;
+
+    // Fetch readings and total count together
+    const [readings, totalReadings] = await Promise.all([
+      prisma.reading.findMany({
+        where: { userId },
+        orderBy: [
+          { readingDate: "desc" },
+          { createdAt: "desc" },
+        ],
+        skip,
+        take: limit,
+      }),
+
+      prisma.reading.count({
+        where: { userId },
+      }),
+    ]);
+
+    const totalPages = Math.ceil(totalReadings / limit);
 
     return res.status(200).json({
       success: true,
-      count: readings.length,
+      pagination: {
+        currentPage: page,
+        limit,
+        totalReadings,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
       readings,
     });
   } catch (error) {
