@@ -10,6 +10,16 @@ import {
 } from "lucide-react";
 
 import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+
+import {
   getDailyReport,
   getMonthToDateReport,
   getPreviousMonthReport,
@@ -38,7 +48,18 @@ const timeSlotLabels = {
 };
 
 const formatDate = (dateString) => {
-  const [year, month, day] = dateString.slice(0, 10).split("-");
+  if (!dateString) return "Date unavailable";
+
+  const datePart =
+    dateString instanceof Date
+      ? dateString.toISOString().slice(0, 10)
+      : String(dateString).slice(0, 10);
+
+  const [year, month, day] = datePart.split("-");
+
+  if (!year || !month || !day) {
+    return "Date unavailable";
+  }
 
   return new Date(
     Number(year),
@@ -82,12 +103,30 @@ export default function Reports() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Unable to load report. Please try again."
+          "Unable to load report. Please try again."
       );
     } finally {
       setLoading(false);
     }
   };
+
+  const readings = Array.isArray(report?.readings)
+    ? report.readings
+    : [];
+
+  const chartData = [...readings]
+    .filter((reading) => reading.readingDate && Number.isFinite(Number(reading.value)))
+    .sort(
+      (a, b) =>
+        new Date(a.readingDate).getTime() -
+        new Date(b.readingDate).getTime()
+    )
+    .map((reading) => ({
+      label: `${formatDate(reading.readingDate)} - ${
+        timeSlotLabels[reading.timeSlot] || reading.timeSlot
+      }`,
+      value: Number(reading.value),
+    }));
 
   const statistics = [
     {
@@ -116,11 +155,17 @@ export default function Reports() {
     },
   ];
 
+  const reportPeriod =
+    reportType === "daily"
+      ? formatDate(report?.date || selectedDate)
+      : `${formatDate(report?.startDate || selectedDate)} – ${formatDate(
+          report?.endDate || selectedDate
+        )}`;
+
   return (
     <main className="mx-auto w-full max-w-[1440px] px-6 py-12 sm:px-10 lg:px-16 xl:px-20">
 
       {/* PAGE HEADING */}
-
       <div className="mb-10">
         <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">
           Health insights
@@ -136,9 +181,7 @@ export default function Reports() {
       </div>
 
       {/* REPORT FILTERS */}
-
       <section className="mb-10 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
             <FileBarChart size={22} />
@@ -148,7 +191,6 @@ export default function Reports() {
             <h2 className="font-semibold text-slate-900">
               Select Report
             </h2>
-
             <p className="mt-1 text-xs text-slate-400">
               Choose a reporting period and date.
             </p>
@@ -156,7 +198,6 @@ export default function Reports() {
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">
               Report Type
@@ -195,12 +236,10 @@ export default function Reports() {
               />
             </div>
           </div>
-
         </div>
       </section>
 
       {/* REPORT CONTENT */}
-
       {loading ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
           Generating your report...
@@ -212,23 +251,18 @@ export default function Reports() {
       ) : report ? (
         <>
           {/* REPORT PERIOD */}
-
           <div className="mb-7">
             <p className="text-xs font-semibold uppercase tracking-[0.15em] text-blue-600">
               {reportTypes.find((type) => type.value === reportType)?.label}
             </p>
 
             <h2 className="mt-2 text-xl font-bold text-slate-900">
-              {reportType === "daily"
-                ? formatDate(report.date)
-                : `${formatDate(report.startDate)} – ${formatDate(report.endDate)}`}
+              {reportPeriod}
             </h2>
           </div>
 
           {/* STATISTICS CARDS */}
-
           <div className="mb-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-
             {statistics.map((stat) => {
               const Icon = stat.icon;
 
@@ -261,11 +295,97 @@ export default function Reports() {
                 </div>
               );
             })}
-
           </div>
 
-          {/* READING DETAILS */}
+          {/* GLUCOSE TREND CHART */}
+          <section className="mb-10 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+            <div className="mb-7">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-blue-600">
+                Analytics
+              </p>
 
+              <h2 className="text-2xl font-bold tracking-tight text-[#171717]">
+                Glucose Trend<span className="text-blue-600">.</span>
+              </h2>
+
+              <p className="mt-2 text-sm text-slate-500">
+                Your glucose readings during the selected reporting period.
+              </p>
+            </div>
+
+            {chartData.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-500">
+                No readings available to display in the chart.
+              </div>
+            ) : (
+              <div className="h-[320px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={chartData}
+                    margin={{
+                      top: 10,
+                      right: 20,
+                      left: 10,
+                      bottom: 65,
+                    }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="#e2e8f0"
+                    />
+
+                    <XAxis
+                      dataKey="label"
+                      angle={-35}
+                      textAnchor="end"
+                      interval="preserveStartEnd"
+                      height={85}
+                      tick={{ fontSize: 10, fill: "#64748b" }}
+                    />
+
+                    <YAxis
+                      domain={["dataMin - 20", "dataMax + 20"]}
+                      tick={{ fontSize: 12, fill: "#64748b" }}
+                      label={{
+                        value: "mg/dL",
+                        angle: -90,
+                        position: "insideLeft",
+                        style: {
+                          fill: "#64748b",
+                          fontSize: 12,
+                        },
+                      }}
+                    />
+
+                    <Tooltip
+                      formatter={(value) => [
+                        `${value} mg/dL`,
+                        "Glucose",
+                      ]}
+                      contentStyle={{
+                        borderRadius: "12px",
+                        border: "1px solid #e2e8f0",
+                        fontSize: "12px",
+                      }}
+                    />
+
+                    <Line
+                      type="monotone"
+                      dataKey="value"
+                      name="Glucose"
+                      stroke="#2563eb"
+                      strokeWidth={3}
+                      dot={{ r: 5, fill: "#2563eb" }}
+                      activeDot={{ r: 7 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </section>
+
+          {/* READING DETAILS */}
           <section>
             <div className="mb-6">
               <h2 className="text-2xl font-bold tracking-tight text-[#171717]">
@@ -278,10 +398,12 @@ export default function Reports() {
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-
-              {report.readings.length === 0 ? (
+              {readings.length === 0 ? (
                 <div className="p-12 text-center">
-                  <Droplets className="mx-auto mb-4 text-blue-500" size={32} />
+                  <Droplets
+                    className="mx-auto mb-4 text-blue-500"
+                    size={32}
+                  />
 
                   <h3 className="font-semibold text-slate-800">
                     No readings found
@@ -295,7 +417,6 @@ export default function Reports() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[600px] text-left">
-
                     <thead className="border-b border-slate-100 bg-slate-50">
                       <tr>
                         <th className="px-6 py-5 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -313,7 +434,7 @@ export default function Reports() {
                     </thead>
 
                     <tbody className="divide-y divide-slate-100">
-                      {report.readings.map((reading) => (
+                      {readings.map((reading) => (
                         <tr
                           key={reading.id}
                           className="hover:bg-slate-50"
@@ -323,7 +444,8 @@ export default function Reports() {
                           </td>
 
                           <td className="px-6 py-5 text-sm font-medium text-slate-700">
-                            {timeSlotLabels[reading.timeSlot] || reading.timeSlot}
+                            {timeSlotLabels[reading.timeSlot] ||
+                              reading.timeSlot}
                           </td>
 
                           <td className="px-6 py-5">
@@ -338,16 +460,13 @@ export default function Reports() {
                         </tr>
                       ))}
                     </tbody>
-
                   </table>
                 </div>
               )}
-
             </div>
           </section>
         </>
       ) : null}
-
     </main>
   );
 }
