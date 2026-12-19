@@ -1,5 +1,6 @@
 
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+
 import {
   getReadings,
   createReading,
@@ -8,11 +9,12 @@ import {
   getDailyReport,
 } from "../../services/readingService";
 
+// Fetch readings with pagination
 export const fetchReadings = createAsyncThunk(
   "readings/fetchAll",
-  async (_, { rejectWithValue }) => {
+  async ({ page = 1, limit = 10 } = {}, { rejectWithValue }) => {
     try {
-      return await getReadings();
+      return await getReadings(page, limit);
     } catch (error) {
       return rejectWithValue(
         error.response?.data?.message || "Unable to fetch readings"
@@ -76,43 +78,55 @@ export const removeReading = createAsyncThunk(
 
 const readingsSlice = createSlice({
   name: "readings",
+
   initialState: {
     items: [],
+    pagination: null,
     dailyReport: null,
     loading: false,
     error: null,
   },
+
   reducers: {
     clearReadingError: (state) => {
       state.error = null;
     },
   },
+
   extraReducers: (builder) => {
     builder
       .addCase(fetchReadings.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
+
       .addCase(fetchReadings.fulfilled, (state, action) => {
         state.loading = false;
         state.items = action.payload.readings;
+        state.pagination = action.payload.pagination;
       })
+
       .addCase(fetchReadings.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })
+
       .addCase(fetchDailyReport.fulfilled, (state, action) => {
         state.dailyReport = action.payload.report;
       })
+
       .addCase(fetchDailyReport.rejected, (state, action) => {
         state.error = action.payload;
       })
+
       .addCase(addReading.fulfilled, (state, action) => {
         state.items.push(action.payload.reading);
       })
+
       .addCase(addReading.rejected, (state, action) => {
         state.error = action.payload;
       })
+
       .addCase(editReading.fulfilled, (state, action) => {
         state.items = state.items.map((reading) =>
           reading.id === action.payload.reading.id
@@ -120,14 +134,17 @@ const readingsSlice = createSlice({
             : reading
         );
       })
+
       .addCase(editReading.rejected, (state, action) => {
         state.error = action.payload;
       })
+
       .addCase(removeReading.fulfilled, (state, action) => {
         state.items = state.items.filter(
           (reading) => reading.id !== action.payload
         );
       })
+
       .addCase(removeReading.rejected, (state, action) => {
         state.error = action.payload;
       });
@@ -135,4 +152,5 @@ const readingsSlice = createSlice({
 });
 
 export const { clearReadingError } = readingsSlice.actions;
+
 export default readingsSlice.reducer;

@@ -1,8 +1,12 @@
 
 import api from "./api";
 
-export const getReadings = async () => {
-  const response = await api.get("/readings");
+// Get glucose readings with pagination
+export const getReadings = async (page = 1, limit = 10) => {
+  const response = await api.get("/readings", {
+    params: { page, limit },
+  });
+
   return response.data;
 };
 
@@ -25,5 +29,6 @@ export const getDailyReport = async (date) => {
   const response = await api.get("/reports/daily", {
     params: { date },
   });
+
   return response.data;
 };

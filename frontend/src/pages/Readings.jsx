@@ -18,7 +18,11 @@ import {
   Pencil,
   Trash2,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
+
+const PAGE_SIZE = 10;
 
 const timeSlots = [
   { value: "MORNING", label: "Morning (Fasting)" },
@@ -32,11 +36,15 @@ const getToday = () => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
+
   return `${year}-${month}-${day}`;
 };
 
 const formatDate = (dateString) => {
+  if (!dateString) return "Date unavailable";
+
   const [year, month, day] = dateString.slice(0, 10).split("-");
+
   return new Date(
     Number(year),
     Number(month) - 1,
@@ -58,10 +66,11 @@ export default function Readings() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const { items, loading, error } = useSelector(
+  const { items, pagination, loading, error } = useSelector(
     (state) => state.readings
   );
 
+  const [currentPage, setCurrentPage] = useState(1);
   const [form, setForm] = useState({
     readingDate: getToday(),
     timeSlot: "",
@@ -73,9 +82,15 @@ export default function Readings() {
   const [validationError, setValidationError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
 
+  // Fetch readings whenever the page changes
   useEffect(() => {
-    dispatch(fetchReadings());
-  }, [dispatch]);
+    dispatch(
+      fetchReadings({
+        page: currentPage,
+        limit: PAGE_SIZE,
+      })
+    );
+  }, [dispatch, currentPage]);
 
   const handleChange = (e) => {
     setForm({
@@ -155,14 +170,34 @@ export default function Readings() {
       addReading.fulfilled.match(result) ||
       editReading.fulfilled.match(result)
     ) {
+      const wasEditing = Boolean(editingId);
+
       setSuccess(
-        editingId
+        wasEditing
           ? "Reading updated successfully!"
           : "Glucose reading saved successfully!"
       );
 
       resetForm();
-      dispatch(fetchReadings());
+
+      // Refresh page 1 after adding a new reading
+      if (!wasEditing) {
+        setCurrentPage(1);
+        dispatch(
+          fetchReadings({
+            page: 1,
+            limit: PAGE_SIZE,
+          })
+        );
+      } else {
+        // Refresh the current page after editing
+        dispatch(
+          fetchReadings({
+            page: currentPage,
+            limit: PAGE_SIZE,
+          })
+        );
+      }
     }
   };
 
@@ -199,9 +234,22 @@ export default function Readings() {
 
     if (removeReading.fulfilled.match(result)) {
       setSuccess("Reading deleted successfully!");
-      
+
       if (editingId === id) {
         resetForm();
+      }
+
+      // If the deleted record was the only record on this page,
+      // move to the previous page when possible.
+      if (items.length === 1 && currentPage > 1) {
+        setCurrentPage((previousPage) => previousPage - 1);
+      } else {
+        dispatch(
+          fetchReadings({
+            page: currentPage,
+            limit: PAGE_SIZE,
+          })
+        );
       }
     }
 
@@ -211,23 +259,11 @@ export default function Readings() {
   const inputClass =
     "w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50";
 
-  const sortedReadings = [...items].sort((a, b) => {
-    const dateDifference =
-      b.readingDate.localeCompare(a.readingDate);
-
-    if (dateDifference !== 0) return dateDifference;
-
-    const slotOrder = timeSlots.map((slot) => slot.value);
-
-    return (
-      slotOrder.indexOf(a.timeSlot) -
-      slotOrder.indexOf(b.timeSlot)
-    );
-  });
+  const totalReadings = pagination?.totalReadings ?? 0;
+  const totalPages = pagination?.totalPages ?? 0;
 
   return (
     <main className="mx-auto w-full max-w-[1440px] px-6 py-12 sm:px-10 lg:px-16 xl:px-20">
-
       <button
         onClick={() => navigate("/")}
         className="mb-10 flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600"
@@ -237,7 +273,6 @@ export default function Readings() {
       </button>
 
       {/* PAGE HEADING */}
-
       <div className="mb-10">
         <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">
           Daily health tracking
@@ -253,15 +288,12 @@ export default function Readings() {
       </div>
 
       {/* ADD / EDIT FORM */}
-
       <section className="max-w-[750px]">
-
         <form
           onSubmit={handleSubmit}
           className="space-y-7 rounded-2xl border border-slate-200 bg-white p-6 sm:p-9"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-6">
-
             <div className="flex items-center gap-3">
               <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
                 <Droplets size={22} />
@@ -288,7 +320,6 @@ export default function Readings() {
                 Cancel
               </button>
             )}
-
           </div>
 
           <div>
@@ -393,16 +424,12 @@ export default function Readings() {
                 ? "Update Reading"
                 : "Save Reading"}
           </button>
-
         </form>
       </section>
 
       {/* READING HISTORY */}
-
       <section className="mt-16">
-
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">
               Activity
@@ -413,23 +440,21 @@ export default function Readings() {
             </h2>
 
             <p className="mt-2 text-sm text-slate-500">
-              View and manage all your recorded glucose measurements.
+              View and manage your recorded glucose measurements.
             </p>
           </div>
 
           <p className="text-sm text-slate-500">
-            {items.length} {items.length === 1 ? "reading" : "readings"} recorded
+            {totalReadings} {totalReadings === 1 ? "reading" : "readings"} recorded
           </p>
-
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-
           {loading && items.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500">
               Loading your readings...
             </div>
-          ) : sortedReadings.length === 0 ? (
+          ) : items.length === 0 ? (
             <div className="p-12 text-center">
               <Droplets className="mx-auto mb-4 text-blue-500" size={32} />
 
@@ -443,9 +468,7 @@ export default function Readings() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-
               <table className="w-full min-w-[650px] text-left">
-
                 <thead className="border-b border-slate-100 bg-slate-50">
                   <tr>
                     <th className="px-6 py-5 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -467,13 +490,11 @@ export default function Readings() {
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
-
-                  {sortedReadings.map((reading) => (
+                  {items.map((reading) => (
                     <tr
                       key={reading.id}
                       className="transition hover:bg-slate-50"
                     >
-
                       <td className="px-6 py-5 text-sm text-slate-600">
                         {formatDate(reading.readingDate)}
                       </td>
@@ -494,7 +515,6 @@ export default function Readings() {
 
                       <td className="px-6 py-5">
                         <div className="flex justify-end gap-2">
-
                           <button
                             type="button"
                             onClick={() => handleEdit(reading)}
@@ -513,22 +533,47 @@ export default function Readings() {
                           >
                             <Trash2 size={16} />
                           </button>
-
                         </div>
                       </td>
-
                     </tr>
                   ))}
-
                 </tbody>
               </table>
-
             </div>
           )}
-
         </div>
-      </section>
 
+        {/* PAGINATION CONTROLS */}
+        {totalPages > 1 && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm text-slate-500">
+              Page {pagination?.currentPage ?? currentPage} of {totalPages}
+            </p>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => page - 1)}
+                disabled={!pagination?.hasPreviousPage || loading}
+                className="flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft size={17} />
+                Previous
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => page + 1)}
+                disabled={!pagination?.hasNextPage || loading}
+                className="flex items-center gap-2 rounded-xl bg-[#171717] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </main>
   );
 }
