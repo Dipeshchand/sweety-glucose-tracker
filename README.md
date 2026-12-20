@@ -1,60 +1,67 @@
 # Sweety – Blood Glucose Tracker
 
-A full-stack web application that helps users record, manage, and monitor their daily blood glucose readings. Sweety provides secure authentication, glucose reading management, and daily and monthly health reports.
+A full-stack web application that helps users record, manage, and monitor their daily blood glucose readings. It provides secure authentication, glucose reading management, and reports to help users track their glucose levels over time.
 
-## Demo Login Credentials
+## Demo Account
 
-Use the following credentials to explore the application:
+You can use the following credentials to explore the application:
 
 - **Email:** demo@sweety.com
 - **Password:** Demo@12345
 
-To create the demo user and sample readings, run the database migrations first, then execute:
+To create or reset the demo account and sample readings, run:
 
 ```bash
 cd backend
 npx prisma db seed
 ```
 
-The seed script creates the demo user and four sample glucose readings. Running it again resets the demo user's sample readings.
+The seed script creates a demo user with four sample glucose readings. Running it again resets the demo user's sample readings.
 
 ## Features
 
-### Authentication
+### 1. Authentication
 - User registration and login.
-- Secure password hashing using bcrypt.
+- Password hashing using bcrypt.
 - JWT-based authentication.
-- Protected application routes.
-- User-specific data access.
+- Protected API routes.
+- Users can access only their own glucose readings.
 
-### Glucose Reading Management
-- Add glucose readings.
+### 2. Glucose Reading Management
+- Add new glucose readings.
 - View reading history.
 - Edit existing readings.
 - Delete readings.
-- Four daily time slots:
-  - Morning (Fasting)
+- Four reading slots per day:
+  - Morning Fasting
   - After Breakfast
   - After Lunch
   - After Dinner
 
-### Data Validation
-- Glucose values must be whole numbers between 40 and 600 mg/dL.
+### 3. Data Validation
+- Glucose values must be whole numbers.
+- Accepted glucose range: 40–600 mg/dL.
 - Future dates are not allowed.
 - Only one reading per time slot per day.
 - Maximum four readings per day.
 - Clear validation messages for invalid entries.
 
-### Reports and Analytics
-- Daily glucose reports.
-- Month-to-Date reports.
-- Previous Month reports.
+### 4. Reports and Statistics
+- Daily report for a selected date.
+- Month-to-Date report.
+- Previous Month report.
 - Highest glucose reading.
 - Lowest glucose reading.
 - Average glucose reading, rounded to one decimal place.
 - Total number of readings.
-- Individual reading details in daily reports.
+- Individual reading details for daily reports.
 - Friendly empty state when no readings are available.
+
+### 5. Additional Features
+- Pagination for glucose reading history.
+- Interactive glucose trend chart using Recharts.
+- Responsive user interface.
+- User-specific data isolation.
 
 ## Technology Stack
 
@@ -67,7 +74,7 @@ The seed script creates the demo user and four sample glucose readings. Running 
 - Axios
 - Tailwind CSS
 - Lucide React
-- Recharts (installed)
+- Recharts
 
 ### Backend
 - Node.js
@@ -86,13 +93,11 @@ The seed script creates the demo user and four sample glucose readings. Running 
 
 ```text
 sweety/
-│
 ├── backend/
 │   ├── prisma/
 │   │   ├── migrations/
 │   │   ├── schema.prisma
 │   │   └── seed.js
-│   │
 │   ├── src/
 │   │   ├── config/
 │   │   ├── controllers/
@@ -101,12 +106,11 @@ sweety/
 │   │   ├── validators/
 │   │   ├── app.js
 │   │   └── server.js
-│   │
 │   ├── tests/
-│   │   └── health.test.js
+│   │   ├── health.test.js
+│   │   └── auth.test.js
 │   ├── .env.example
 │   └── package.json
-│
 ├── frontend/
 │   ├── public/
 │   ├── src/
@@ -120,7 +124,6 @@ sweety/
 │   │   └── main.jsx
 │   ├── .env.example
 │   └── package.json
-│
 ├── .gitignore
 └── README.md
 ```
@@ -129,7 +132,7 @@ sweety/
 
 ### Prerequisites
 
-Install the following:
+Make sure you have the following installed:
 
 - Node.js
 - npm
@@ -145,7 +148,7 @@ cd sweety-glucose-tracker
 
 ### 2. Backend Setup
 
-Navigate to the backend directory:
+Open a terminal:
 
 ```bash
 cd backend
@@ -154,7 +157,7 @@ npm install
 
 Create a `.env` file inside the backend folder using `.env.example` as a reference.
 
-Configure the following variables with your own local database credentials:
+Configure your environment variables:
 
 ```env
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/sweety_db?schema=public"
@@ -162,81 +165,91 @@ JWT_SECRET="your_secure_jwt_secret"
 PORT=5000
 ```
 
+Replace `YOUR_PASSWORD` with your PostgreSQL password.
+
 Create a PostgreSQL database named `sweety_db`.
 
-Run database migrations:
+Run database migrations and generate the Prisma Client:
 
 ```bash
 npx prisma migrate deploy
-```
-
-Generate Prisma Client:
-
-```bash
 npx prisma generate
 ```
 
-Create the demo user and sample readings:
+Seed the database with demo data:
 
 ```bash
 npx prisma db seed
 ```
 
-Start the backend development server:
+Start the backend server:
 
 ```bash
 npm run dev
 ```
 
-Backend runs at:
+Backend URL:
 
-`http://localhost:5000`
+```text
+http://localhost:5000
+```
 
-Health check:
+Health Check:
 
-`http://localhost:5000/api/health`
+```text
+http://localhost:5000/api/health
+```
 
 ### 3. Frontend Setup
 
-Open another terminal from the project root:
+Open a new terminal from the project root:
 
 ```bash
 cd frontend
 npm install
-```
-
-Start the frontend development server:
-
-```bash
 npm run dev
 ```
 
-Frontend runs at:
+Frontend URL:
 
-`http://localhost:5173`
+```text
+http://localhost:5173
+```
+
+Open the frontend URL in your browser to use the application.
 
 ## API Endpoints
 
-All protected endpoints require a valid JWT Bearer token.
+All protected endpoints require a valid JWT token in the Authorization header:
 
-### Authentication
+```text
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+### Authentication APIs
 
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/api/auth/register` | Register a new user |
-| POST | `/api/auth/login` | Login |
-| GET | `/api/auth/me` | Get current user |
+| POST | `/api/auth/login` | Login user |
+| GET | `/api/auth/me` | Get current authenticated user |
 
-### Glucose Readings
+### Glucose Reading APIs
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/readings` | Create reading |
-| GET | `/api/readings` | Get all user readings |
-| PUT | `/api/readings/:id` | Update reading |
-| DELETE | `/api/readings/:id` | Delete reading |
+| POST | `/api/readings` | Add a glucose reading |
+| GET | `/api/readings` | Get paginated reading history |
+| PUT | `/api/readings/:id` | Update a glucose reading |
+| DELETE | `/api/readings/:id` | Delete a glucose reading |
 
-### Reports
+Pagination example:
+
+```text
+GET /api/readings?page=1&limit=10
+```
+
+### Reports APIs
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -246,67 +259,82 @@ All protected endpoints require a valid JWT Bearer token.
 
 ## Testing
 
-The backend uses Jest and Supertest.
+The backend uses Jest and Supertest for automated API testing.
 
-Navigate to the backend directory:
+### Run Automated Tests
 
-```bash
-cd backend
-```
-
-Run the test suite:
+From the backend directory:
 
 ```bash
 npm test
 ```
 
-The current test suite includes a health API test that verifies the API returns a successful response.
+### Current Automated Test Coverage
 
-Additional manual test scenarios:
+There are **7 automated tests across 2 test files**.
 
-1. Register a new user.
-2. Login and obtain a JWT token.
-3. Create a glucose reading.
-4. Retrieve all readings.
-5. Update a reading.
-6. Delete a reading.
-7. Attempt to create a duplicate time-slot reading.
-8. Attempt to enter an invalid glucose value.
-9. Attempt to enter a future date.
-10. Verify that one user cannot access another user's readings.
-11. Test Daily, Month-to-Date, and Previous Month reports.
+**Health API Tests**
+- Verify that the health endpoint returns HTTP 200.
+- Verify the API success response and message.
+
+**Authentication API Tests**
+- Successful login with correct credentials.
+- Reject login with an incorrect password.
+- Reject login when the email does not exist.
+- Successful user registration.
+- Reject registration when the email already exists.
+- Reject registration with invalid data.
+
+Authentication tests use mocked Prisma and bcrypt responses, so they test controller behavior without modifying actual database records.
+
+### Additional Manual Testing
+
+The following application scenarios have also been tested:
+
+1. User registration and login.
+2. Add, edit, and delete glucose readings.
+3. Duplicate time-slot validation.
+4. Invalid glucose value validation.
+5. Future date validation.
+6. User-specific data access and isolation.
+7. Daily, Month-to-Date, and Previous Month reports.
+8. Reading history pagination.
+9. Frontend glucose trend chart.
 
 ## Security
 
 - Passwords are hashed using bcrypt.
-- JWT tokens protect private API endpoints.
-- Every reading is associated with its owner.
+- JWT authentication protects private routes.
 - Reading queries are scoped to the authenticated user.
-- Database constraints prevent duplicate readings for the same user, date, and time slot.
-- Environment files containing secrets are excluded from Git.
+- Database-level unique constraints prevent duplicate readings for the same user, date, and time slot.
+- Environment variables are stored separately and excluded from Git.
 
-## Assumptions and Future Improvements
+## Assumptions
 
-### Assumptions
-- Each user can record a maximum of four readings per day.
-- Each time slot can have only one reading per day.
-- Glucose readings are stored in mg/dL.
-- Reports are generated using the selected reporting date.
-- The application currently focuses on individual user tracking.
+- A user can add a maximum of four readings per day.
+- Each reading slot can contain only one reading per day.
+- Glucose values are recorded in mg/dL.
+- Reports are calculated using the selected date.
+- Each user manages and views their own glucose records.
 
-### Future Improvements
-- Interactive glucose trend charts.
-- Pagination for reading history.
-- Downloadable PDF reports.
+## Future Improvements
+
+Potential enhancements for future versions:
+
+- PDF report generation.
 - Doctor and patient roles.
-- Reminder notifications.
+- Glucose reminder notifications.
 - Docker-based deployment.
-- Additional automated frontend and backend tests.
+- More comprehensive frontend and backend automated tests.
+
+## Notes
+
+This project was developed as part of the Junior Full Stack Developer – JavaScript & AI assessment.
+
+The application focuses on secure authentication, glucose reading management, data validation, reporting, and a responsive user interface.
 
 ## Author
 
 **Dipesh**
 
-Sweety – Blood Glucose Tracker
-
-Built as a Full Stack Developer technical assessment using React, Node.js, Express, PostgreSQL, and Prisma.
+GitHub: https://github.com/Dipeshchand
